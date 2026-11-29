@@ -39,6 +39,58 @@ export async function loadSounds() {
     for (let i = 0; i < s.len; i++) f[i] = (data[s.off + i] - 128) / 128;
     pcm[name] = f;
   }
+  if (grabando) { ensureCtx(); activarGrabadora(); }
+}
+
+// — Grabadora de depuración (?grabar=1): captura todo lo que sale del master
+// en un WAV y lo devuelve __grabarFin() en base64. Se usa con Chrome lanzado
+// con --autoplay-policy=no-user-gesture-required (tools/cdp-audio.mjs), para
+// comparar el audio del port con el del original en DOSBox (capture/*.wav).
+const grabando = typeof location !== 'undefined' && /[?&]grabar=1/.test(location.search);
+let grab = null;
+
+function activarGrabadora() {
+  if (!grabando || grab || !ctx || !master) return;
+  if (typeof ctx.createScriptProcessor !== 'function') {
+    console.warn('Sin ScriptProcessor: no se puede grabar el audio.');
+    return;
+  }
+  const node = ctx.createScriptProcessor(4096, 1, 1);
+  const datos = [];
+  node.onaudioprocess = (ev) => {
+    datos.push(new Float32Array(ev.inputBuffer.getChannelData(0)));
+  };
+  master.connect(node);
+  node.connect(ctx.destination);
+  grab = { node, datos };
+}
+
+if (grabando && typeof window !== 'undefined') {
+  // Devuelve el WAV (PCM 16-bit mono al rate del contexto) en base64.
+  window.__grabarFin = () => {
+    if (!grab) return null;
+    const { node, datos } = grab;
+    node.disconnect();
+    grab = null;
+    const n = datos.reduce((s, d) => s + d.length, 0);
+    const rate = ctx.sampleRate;
+    const v = new DataView(new ArrayBuffer(44 + n * 2));
+    const txt = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    txt(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); txt(8, 'WAVE');
+    txt(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+    v.setUint16(22, 1, true); v.setUint32(24, rate, true);
+    v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    txt(36, 'data'); v.setUint32(40, n * 2, true);
+    let o = 44;
+    for (const d of datos) for (const s of d) { v.setInt16(o, s * 32767, true); o += 2; }
+    // base64 por trozos: String.fromCharCode con el array entero revienta la pila
+    const u = new Uint8Array(v.buffer);
+    let bin = '';
+    for (let p = 0; p < u.length; p += 32768) {
+      bin += String.fromCharCode.apply(null, u.subarray(p, Math.min(p + 32768, u.length)));
+    }
+    return btoa(bin);
+  };
 }
 
 // Crea el AudioContext y los buffers (solo tras un gesto del usuario)
