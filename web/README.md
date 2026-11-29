@@ -1,54 +1,36 @@
-# HARMFUL — Port a JavaScript (hito 1)
+# HARMFUL — el juego (port JavaScript)
 
-## Android
+Esta carpeta es el juego completo: port 1:1 a JavaScript/Canvas del HARMFUL
+(DOS, 1997 — C + DJGPP), sin dependencias ni build. Es lo que GitHub Pages
+publica en https://bboyero.github.io/harmful/.
 
-- **PWA instalable**: con el juego servido, Chrome/Edge en Android ofrecen "Añadir a
-  pantalla de inicio" — se instala a pantalla completa en apaisado con el icono de
-  HARM.GIF y funciona sin conexión (service worker).
-- **Controles táctiles**: cruceta a la izquierda, DISPARO (●) y POCIÓN (P) a la
-  derecha; aparecen automáticamente en dispositivos táctiles (o con `?touch=1` en PC).
-- **APK para Play Store**: el proyecto Capacitor está en `../android-cap/` (appId
-  `com.boyero.harmful`). Con Android Studio instalado: abrir la carpeta `android-cap/`,
-  dejar que Gradle se sincronice, y compilar `gradlew.bundleRelease` (o
-  Build → Generate Signed Bundle/APK desde Studio). El webDir es `../web`.
+La documentación completa (controles, menús, sonido, desviaciones conocidas
+respecto al original, Android/PWA y estructura del repo) está en el
+[README.md de la raíz del repo](../README.md). Aquí solo lo específico de
+esta carpeta:
 
-Port 1:1 del juego DOS HARMFUL (1997) a JavaScript vanilla + Canvas 2D, sin dependencias ni build.
+## Ejecutar en local
 
-## Cómo ejecutar
+Los `fetch` y los ES modules no funcionan con `file://`. Servir con:
 
-Los `fetch` y los ES modules no funcionan con `file://`. Hay que servir con un servidor estático:
-
-```
-python -m http.server 8000 --directory C:\disketes\harmful\web
+```bash
+python -m http.server 8000 --directory web
 ```
 
-y abrir `http://localhost:8000` (Chrome o Firefox).
+y abrir `http://localhost:8000/` (Chrome o Firefox).
 
-## Controles
+## Parámetros de URL
 
-| Tecla | Acción |
+| Parámetro | Efecto |
 |---|---|
-| Flechas | Moverse (8 direcciones, estilo Jet Set Willy) |
-| Espacio | Disparar |
-| 0 (numérico) | Lanzar poción |
-| F1 | Alternar marcador (HUD) |
-| Escape | Salir |
+| `?mapa=N` | Empezar en el nivel N (por defecto 1) |
+| `?touch=1` | Forzar controles táctiles en PC |
+| `?grabar=1` | Grabar la salida de audio en un WAV de depuración (`__grabarFin()` en consola lo devuelve en base64) |
 
-Parámetros de URL: `?mapa=N` para empezar en otro nivel (por defecto 1).
+## ⚠️ Service worker — subir la versión SIEMPRE
 
-## Sonido
-
-Los 17 samples de SONIDO.DAT (PCM 8-bit a 8 kHz) se reproducen con WebAudio, con la
-misma semántica que el Sound Blaster original: monofónico, un sonido nuevo corta al
-anterior. Los navegadores exigen un gesto del usuario para activar el audio — pulsa
-cualquier tecla o haz clic para desbloquearlo.
-
-## Desviaciones conocidas respecto al original
-
-- El juego corre a paso fijo de 18,2065 Hz (como el PIT de DOS) y se renderiza a 60 fps.
-- Los niveles se cargan en decimal (el original usaba `MAPA.%x` en hex, lo que hacía inalcanzables los niveles 10-15).
-- RNG con `Math.random()` (el original no hacía `srand`).
-- Flood-fill de puertas/trampas iterativo (mismo resultado, sin riesgo de stack overflow).
-- Sin el desbordamiento benigno del slot de enemigo 299.
-- Sin menús animados (.DAC) ni intro (ABC) — iteraciones futuras.
-- Los flashes de poción/mina duran 20 ms vía setTimeout (en el C bloqueaban con delay(20)).
+`sw.js` usa caché versionada cache-first (`CACHE = 'harmful-vNN'`). Cada vez
+que cambie **cualquier archivo de `web/`** hay que subir ese número y añadir
+los archivos nuevos a `CORE`. Si no, los jugadores con la app instalada
+seguirán viendo la versión anterior (o una mezcla rota: un `main.js` nuevo con
+un `entrada-tactil.js` viejo falla con «does not provide an export named…»).
