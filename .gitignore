@@ -32,6 +32,11 @@ chrome-log.txt
 # ---- IDE ----
 .idea/
 
+# ---- Capturas de audio y salidas de depuración (trabajo en curso) ----
+capture/
+stderr.txt
+stdout.txt
+
 # ---- Musica sin usar (fuente grande; la comprimida es web/assets/musica.mp3) ----
 Beyond_the_Stone_Gate.mp3
 
